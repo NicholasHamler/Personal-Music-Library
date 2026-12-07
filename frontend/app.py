@@ -4,6 +4,8 @@ import sqlite3
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from backend.catalog import POPULAR_SONGS
+
 
 class LibraryApp:
     def __init__(self, root, library):
@@ -16,12 +18,15 @@ class LibraryApp:
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", expand=True, padx=10, pady=10)
         self.library_tab = ttk.Frame(tabs, padding=10)
+        self.catalog_tab = ttk.Frame(tabs, padding=10)
         self.playlists_tab = ttk.Frame(tabs, padding=10)
         self.recommendations_tab = ttk.Frame(tabs, padding=10)
         tabs.add(self.library_tab, text="Music library")
+        tabs.add(self.catalog_tab, text="Browse songs")
         tabs.add(self.playlists_tab, text="Playlists")
         tabs.add(self.recommendations_tab, text="Recommendations")
         self.build_library()
+        self.build_catalog()
         self.build_playlists()
         self.build_recommendations()
         self.refresh_all()
@@ -99,6 +104,49 @@ class LibraryApp:
         ttk.Label(self.library_tab, text="Select a song to edit or delete it. * Required").pack(anchor="w", pady=(8, 0))
         self.library_table = self.song_table(self.library_tab)
         self.library_table.bind("<<TreeviewSelect>>", self.select_song)
+
+    def build_catalog(self):
+        ttk.Label(self.catalog_tab, text="Choose a song, select a rating, and add it to your library.").pack(anchor="w")
+        controls = ttk.Frame(self.catalog_tab)
+        controls.pack(fill="x", pady=8)
+        ttk.Label(controls, text="Search title or artist:").pack(side="left")
+        self.catalog_search = tk.StringVar()
+        search_entry = ttk.Entry(controls, textvariable=self.catalog_search)
+        search_entry.pack(side="left", padx=5)
+        search_entry.bind("<Return>", lambda event: self.refresh_catalog())
+        ttk.Button(controls, text="Search", command=self.refresh_catalog).pack(side="left")
+        ttk.Label(controls, text="Rating:").pack(side="left", padx=(20, 5))
+        self.catalog_rating = tk.StringVar(value="3")
+        ttk.Combobox(controls, textvariable=self.catalog_rating, values=("1", "2", "3", "4", "5"),
+                     state="readonly", width=4).pack(side="left")
+        ttk.Button(controls, text="Add selected song",
+                   command=lambda: self.perform(self.add_catalog_song)).pack(side="left", padx=10)
+
+        frame = ttk.Frame(self.catalog_tab)
+        frame.pack(fill="both", expand=True)
+        self.catalog_table = ttk.Treeview(frame, columns=("title", "artist", "album", "genre"),
+                                          show="headings", selectmode="browse")
+        for column in ("title", "artist", "album", "genre"):
+            self.catalog_table.heading(column, text=column.title())
+            self.catalog_table.column(column, width=150, minwidth=50)
+        scrollbar = ttk.Scrollbar(frame, orient="vertical", command=self.catalog_table.yview)
+        self.catalog_table.configure(yscrollcommand=scrollbar.set)
+        self.catalog_table.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.refresh_catalog()
+
+    def refresh_catalog(self):
+        search = self.catalog_search.get().strip().casefold()
+        self.catalog_table.delete(*self.catalog_table.get_children())
+        for index, song in enumerate(POPULAR_SONGS):
+            if search in song[0].casefold() or search in song[1].casefold():
+                self.catalog_table.insert("", "end", iid=str(index), values=song)
+
+    def add_catalog_song(self):
+        index = self.selected_id(self.catalog_table, "a song from the list")
+        self.library.add_song(*POPULAR_SONGS[index], self.catalog_rating.get())
+        self.refresh_all()
+        messagebox.showinfo("Music library", "Song added to your library.", parent=self.root)
 
     def build_playlists(self):
         create = ttk.Frame(self.playlists_tab)

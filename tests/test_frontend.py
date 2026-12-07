@@ -2,7 +2,9 @@ import tempfile
 import tkinter as tk
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from backend.catalog import POPULAR_SONGS
 from backend.database import MusicLibrary
 from frontend.app import LibraryApp
 
@@ -16,6 +18,33 @@ class LibraryAppTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.library = MusicLibrary(Path(self.directory.name) / "library.db")
         self.app = LibraryApp(self.root, self.library)
+
+    def test_catalog_search_and_add_to_library(self):
+        self.app.catalog_search.set("  ADELE ")
+        self.app.refresh_catalog()
+        results = self.app.catalog_table.get_children()
+        self.assertTrue(results)
+        self.assertTrue(all("adele" in self.app.catalog_table.item(item, "values")[1].lower()
+                            for item in results))
+        selected = results[0]
+        self.app.catalog_table.selection_set(selected)
+        self.app.catalog_rating.set("5")
+        with patch("frontend.app.messagebox.showinfo"):
+            self.app.add_catalog_song()
+        song = self.library.list_songs()[0]
+        self.assertEqual((song["title"], song["artist"], song["album"], song["genre"]),
+                         POPULAR_SONGS[int(selected)])
+        self.assertEqual(song["rating"], 5)
+        self.assertEqual(len(self.app.library_table.get_children()), 1)
+
+        self.app.catalog_search.set("no matching song 123")
+        self.app.refresh_catalog()
+        self.assertEqual(self.app.catalog_table.get_children(), ())
+        with self.assertRaises(ValueError):
+            self.app.add_catalog_song()
+        self.app.catalog_search.set("")
+        self.app.refresh_catalog()
+        self.assertEqual(len(self.app.catalog_table.get_children()), len(POPULAR_SONGS))
 
     def test_library_playlist_and_recommendation_workflow(self):
         self.app.song_fields["Title"].set("Favorite")

@@ -1,8 +1,8 @@
-<<<<<<< HEAD
 # Personal Music Library
 
 A simple Python and SQLite application for organizing a personal song collection.
 It uses only Python's standard library.
+This repository documents and develops the course project as it takes shape.
 
 ## Start the application
 
@@ -16,8 +16,11 @@ To back up your collection, copy this database file while the application is clo
 
 ## Use the library
 
+- Open **Browse songs** to search the built-in, offline selection of 30
+  well-known songs. Select a song and rating, then choose **Add selected song**
+  to save it to your library. The list is curated, not a live popularity chart.
 - Enter a title, artist, and rating (1–5); album and genre are optional. Add a
-  song, or select an existing song and save changes or delete it.
+  song manually, or select an existing song and save changes or delete it.
 - Search by title or artist, filter by an exact genre or rating, and sort by
   rating using the library controls. Select Apply to update the list.
 - Create a playlist, select it, then add songs from the upper list or remove
@@ -40,7 +43,3 @@ Run the tests from the project folder with:
 ```text
 python -m unittest discover -s tests -v
 ```
-=======
-# Personal-Music-Library
-This repository contains the initial setup for my course project. I will use it to document my progress, develop my project, and add code and analysis as the project takes shape.
->>>>>>> 9cb28c38b2089c6fe81d89dbb3358f4a7aa1e0c2
