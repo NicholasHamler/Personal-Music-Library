@@ -41,6 +41,4 @@ Run the tests from the project folder with:
 python -m unittest discover -s tests -v
 ```
 =======
-# Personal-Music-Library
-This repository contains the initial setup for my course project. I will use it to document my progress, develop my project, and add code and analysis as the project takes shape.
->>>>>>> 9cb28c38b2089c6fe81d89dbb3358f4a7aa1e0c2
+
