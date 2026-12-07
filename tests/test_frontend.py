@@ -36,6 +36,11 @@ class LibraryAppTests(unittest.TestCase):
                          POPULAR_SONGS[int(selected)])
         self.assertEqual(song["rating"], 5)
         self.assertEqual(len(self.app.library_table.get_children()), 1)
+        self.app.catalog_rating.set("2")
+        with patch("frontend.app.messagebox.showinfo"):
+            self.app.add_catalog_song()
+        self.assertEqual(len(self.library.list_songs()), 1)
+        self.assertEqual(self.library.list_songs()[0]["rating"], 2)
 
         self.app.catalog_search.set("no matching song 123")
         self.app.refresh_catalog()
@@ -72,6 +77,7 @@ class LibraryAppTests(unittest.TestCase):
         self.app.available_table.selection_set(song_id)
         self.app.add_to_playlist()
         self.assertEqual(self.app.playlist_table.get_children(), (song_id,))
+        self.assertEqual(self.app.recommendation_table.get_children(), ())
         self.app.playlist_table.selection_set(song_id)
         self.app.remove_from_playlist()
         self.assertEqual(self.app.playlist_table.get_children(), ())

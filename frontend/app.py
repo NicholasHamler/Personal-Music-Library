@@ -146,7 +146,7 @@ class LibraryApp:
         index = self.selected_id(self.catalog_table, "a song from the list")
         self.library.add_song(*POPULAR_SONGS[index], self.catalog_rating.get())
         self.refresh_all()
-        messagebox.showinfo("Music library", "Song added to your library.", parent=self.root)
+        messagebox.showinfo("Music library", "Song added or existing rating updated.", parent=self.root)
 
     def build_playlists(self):
         create = ttk.Frame(self.playlists_tab)
@@ -173,7 +173,7 @@ class LibraryApp:
     def build_recommendations(self):
         ttk.Label(
             self.recommendations_tab,
-            text="Lower-rated songs in your library that share an artist or genre with your highest-rated songs.",
+            text="Lower-rated library songs outside all playlists that share an artist or genre with your highest-rated songs.",
             wraplength=850,
         ).pack(anchor="w")
         ttk.Button(self.recommendations_tab, text="Refresh recommendations",
@@ -274,10 +274,12 @@ class LibraryApp:
     def add_to_playlist(self):
         self.library.add_to_playlist(self.selected_playlist(), self.selected_id(self.available_table, "a library song"))
         self.refresh_playlist_songs()
+        self.refresh_recommendations()
 
     def remove_from_playlist(self):
         self.library.remove_from_playlist(self.selected_playlist(), self.selected_id(self.playlist_table, "a playlist song"))
         self.refresh_playlist_songs()
+        self.refresh_recommendations()
 
     def refresh_recommendations(self):
         self.fill_songs(self.recommendation_table, self.library.recommendations())

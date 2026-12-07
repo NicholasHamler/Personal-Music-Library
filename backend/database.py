@@ -34,6 +34,39 @@ class MusicLibrary:
                 );
                 """
             )
+            connection.execute("BEGIN IMMEDIATE")
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(songs)")}
+            if "title_key" not in columns or "artist_key" not in columns:
+                self._migrate_song_identity(connection, columns)
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS songs_identity ON songs (title_key, artist_key)"
+            )
+
+    @staticmethod
+    def _identity(title, artist):
+        return title.strip().casefold(), artist.strip().casefold()
+
+    def _migrate_song_identity(self, connection, columns):
+        for column in ("title_key", "artist_key"):
+            if column not in columns:
+                connection.execute(f"ALTER TABLE songs ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+
+        # Older databases have no rating timestamps; the greatest ID is the last added copy.
+        keepers = {}
+        for song in connection.execute("SELECT id, title, artist FROM songs ORDER BY id DESC").fetchall():
+            identity = self._identity(song["title"], song["artist"])
+            if identity in keepers:
+                connection.execute(
+                    """INSERT OR IGNORE INTO playlist_songs (playlist_id, song_id)
+                       SELECT playlist_id, ? FROM playlist_songs WHERE song_id=?""",
+                    (keepers[identity], song["id"]),
+                )
+                connection.execute("DELETE FROM songs WHERE id=?", (song["id"],))
+            else:
+                keepers[identity] = song["id"]
+                connection.execute(
+                    "UPDATE songs SET title_key=?, artist_key=? WHERE id=?", (*identity, song["id"])
+                )
 
     @contextmanager
     def connect(self):
@@ -57,20 +90,32 @@ class MusicLibrary:
 
     def add_song(self, title, artist, album, genre, rating):
         values = self._song_values(title, artist, album, genre, rating)
+        identity = self._identity(values[0], values[1])
         with self.connect() as connection:
-            cursor = connection.execute(
-                "INSERT INTO songs (title, artist, album, genre, rating) VALUES (?, ?, ?, ?, ?)",
-                values,
+            connection.execute(
+                """INSERT INTO songs (title, artist, album, genre, rating, title_key, artist_key)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(title_key, artist_key) DO UPDATE SET rating=excluded.rating""",
+                (*values, *identity),
             )
-            return cursor.lastrowid
+            return connection.execute(
+                "SELECT id FROM songs WHERE title_key=? AND artist_key=?", identity
+            ).fetchone()["id"]
 
     def update_song(self, song_id, title, artist, album, genre, rating):
         values = self._song_values(title, artist, album, genre, rating)
+        identity = self._identity(values[0], values[1])
         with self.connect() as connection:
-            cursor = connection.execute(
-                "UPDATE songs SET title=?, artist=?, album=?, genre=?, rating=? WHERE id=?",
-                (*values, song_id),
-            )
+            try:
+                cursor = connection.execute(
+                    """UPDATE songs SET title=?, artist=?, album=?, genre=?, rating=?,
+                       title_key=?, artist_key=? WHERE id=?""",
+                    (*values, *identity, song_id),
+                )
+            except sqlite3.IntegrityError as error:
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("A song with that title and artist already exists.") from error
+                raise
             if cursor.rowcount == 0:
                 raise ValueError("That song no longer exists.")
 
@@ -155,7 +200,7 @@ class MusicLibrary:
             ).fetchall()
 
     def recommendations(self):
-        """Find lower-rated library songs sharing an artist or genre with top-rated songs."""
+        """Find matching lower-rated songs that are not in any playlist."""
         with self.connect() as connection:
             return connection.execute(
                 """SELECT candidate.*,
@@ -166,6 +211,9 @@ class MusicLibrary:
                                     lower(favorite.genre) = lower(candidate.genre)))) AS matches
                    FROM songs AS candidate
                    WHERE candidate.rating < (SELECT MAX(rating) FROM songs)
+                   AND NOT EXISTS (
+                       SELECT 1 FROM playlist_songs WHERE song_id = candidate.id
+                   )
                    AND EXISTS (
                        SELECT 1 FROM songs AS favorite
                        WHERE favorite.rating = (SELECT MAX(rating) FROM songs)
